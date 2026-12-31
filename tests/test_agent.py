@@ -95,8 +95,10 @@ def test_request_settings():
     params = client.messages.calls[0]
     assert params["model"] == "claude-haiku-5-5"
     assert params["tools"] == TOOLS
-    assert "2026-12-31" in params["system"]
+    assert "2026-12-31" in params["system"][0]["text"]
     assert params["output_config"] == {"effort": "medium"}
+    # 캐시 지점 두 개: 시스템 프롬프트 끝(질문 사이 재사용)과 대화 끝(루프 안 재사용)
+    assert params["system"][-1]["cache_control"] == {"type": "ephemeral"}
     assert params["cache_control"] == {"type": "ephemeral"}
     assert params["thinking"]["type"] == "adaptive"
     assert "temperature" not in params  # Haiku 5.5는 sampling 설정을 보내면 400
@@ -106,7 +108,7 @@ def test_without_tools_sends_no_tools():
     client = FakeClient([response("end_turn", [text("모릅니다")])])
     result = ask("질문", client=client, use_tools=False, today=TODAY)
     assert "tools" not in client.messages.calls[0]
-    assert "도구 없이" in client.messages.calls[0]["system"]
+    assert "도구 없이" in client.messages.calls[0]["system"][0]["text"]
     assert result.answer == "모릅니다"
 
 

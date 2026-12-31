@@ -183,11 +183,14 @@ def _create(client: Any, model: str, system: str, messages: list, use_tools: boo
     params: dict[str, Any] = {
         "model": model,
         "max_tokens": MAX_TOKENS,
-        "system": system,
+        # 캐시 지점 1: 시스템 프롬프트 끝. 도구 정의가 그 앞에 붙으므로 둘이 함께 캐시되고,
+        # 질문이 바뀌어도 이 앞부분은 다음 질문에서 다시 읽힌다.
+        "system": [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
         "messages": messages,
         "thinking": {"type": "adaptive", "display": "summarized"},  # 생각 요약을 받아 기록한다 (요금은 같다)
         "output_config": {"effort": effort},
-        "cache_control": {"type": "ephemeral"},  # 도구·시스템·앞선 대화를 캐시해 루프의 다음 요청을 싸게
+        # 캐시 지점 2 (자동): 대화의 맨 끝. 루프의 다음 요청이 앞선 대화를 다시 읽는다.
+        "cache_control": {"type": "ephemeral"},
     }
     if use_tools:
         params["tools"] = TOOLS
