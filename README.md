@@ -19,6 +19,7 @@
 - 도구는 세 모델 모두의 정확도를 크게 올렸습니다. 도구 없이는 2025년 숫자를 모른다고 하거나(Haiku) 대략적인 값만 말했고(Sonnet·Opus), 기억으로 말한 숫자에는 틀린 것도 섞였습니다.
 - 기본 모델은 **Haiku 5.5 + 도구**입니다. 도구를 쓰면 세 모델의 정확도 차이가 1문항 이내인데, 질문당 비용은 Haiku가 Sonnet의 약 1/20입니다.
 - 평가에서 찾은 문제를 고친 현재 버전(v2)의 Haiku는 25문항 24/25, 질문당 $0.0011 · 5.7초입니다 ([개선 기록](#개선-기록)).
+- 검색 품질도 따로 쟀습니다. 질문을 그대로 검색하면 10문항 모두 상위 5개 안에 정답 근거가 나왔고(Hit@5 10/10), Haiku가 놓친 1문항은 모델이 검색어에 덧붙인 낱말 때문이었습니다 ([검색 품질 평가](eval/retrieval.md)).
 
 모든 설정의 유형별 점수와 실패 문항은 [eval/results.md](eval/results.md)에 있습니다.
 
@@ -98,6 +99,7 @@ flowchart LR
 - 정답은 모두 DART 재무 API 값과 사업보고서 원문 문장에서 뽑았습니다.
 - 채점은 금액(±0.1%), 비율(±0.1%p), 핵심어, 결론을 자동으로 봅니다. 함정 문항처럼 규칙으로 판정하기 어려운 답은 사람이 읽고 판정해 [eval/reviews.jsonl](eval/reviews.jsonl)에 남기고, 사람 판정을 자동 채점보다 우선합니다.
 - 질문마다 시간과 비용을 기록합니다. 모든 실행 기록은 [eval/runs/](eval/runs/)에 있습니다.
+- 검색 품질은 따로 잽니다. 검색이 필요한 10문항마다 답의 근거가 되는 원문 구절을 정해 두고([eval/retrieval_gold.jsonl](eval/retrieval_gold.jsonl)), 그 구절이 든 청크가 검색 결과 몇 번째에 나오는지로 Hit@k와 MRR을 잽니다. 질문을 그대로 검색할 때(검색기 성능)와 에이전트가 실제로 쓴 검색어로 검색할 때를 나눠 봅니다 ([결정 23번](docs/decisions.md)).
 
 ## 개선 기록
 
@@ -110,13 +112,14 @@ flowchart LR
 **자동 채점이 통과시킨 오답을 사람 판정으로 잡음 (Haiku D2)**
 
 - 한화에어로스페이스의 실적 이유를 묻는 문항에서 자동 채점은 '해양'이라는 낱말로 통과시켰지만, 답은 핵심 이유(한화오션 연결 편입)를 찾지 못했습니다. 같은 문항에서 Sonnet·Opus가 짚은 기준에 못 미쳐 실패로 판정했습니다.
+- 검색 품질 평가로 원인을 좁혔습니다. 질문을 그대로 검색하면 근거 문단이 4위인데, Haiku가 검색어에 '방산 수출'을 덧붙이자 7위로 밀려 받은 5개 밖으로 나갔습니다. 실패의 원인은 검색기가 아니라 모델이 만든 검색어였습니다 ([결정 23번](docs/decisions.md)).
 
 ## 한계와 다음 할 일
 
-- **검색어 쏠림**: Haiku가 검색어를 한쪽('방산 수출')으로 잡아 핵심 문단을 놓쳤습니다(D2). 키워드 검색(BM25) 혼합, 결과가 부족하면 검색어를 바꿔 다시 찾기를 시험할 예정입니다.
+- **검색어 쏠림**: Haiku가 검색어에 짐작한 낱말('방산 수출')을 덧붙여 핵심 문단을 놓쳤습니다(D2, 근거 4위 → 7위). 질문 원문으로도 함께 검색하기, 키워드 검색(BM25) 섞기를 검색 품질 지표로 비교할 예정입니다.
 - **범위**: 본문 검색은 8개사, 2025년 사업보고서 한 해, 두 목차만 다룹니다.
 - **평가 규모**: 25문항이라 모델 간 1~2문항 차이는 우연일 수 있고, 문항마다 한 번씩 돌린 결과입니다. 핵심어 채점은 일반론으로도 통과할 수 있어 사람 판정으로 보완합니다.
-- **대화**: 지금은 한 번 묻고 답하는 구조입니다. 이어지는 질문(멀티턴)과 검색 품질 지표가 다음 할 일입니다.
+- **대화**: 지금은 한 번 묻고 답하는 구조입니다. 이어지는 질문(멀티턴)이 다음 할 일입니다.
 
 ## 실행
 
@@ -138,6 +141,7 @@ python scripts/run_eval.py --model claude-haiku-5-5            # 평가 (도구 
 python scripts/run_eval.py --model claude-haiku-5-5 --no-tools # 평가 (도구 없이)
 python scripts/run_eval.py --model claude-opus-5-6 --ids B2,B3,C2  # 일부 문항만 다시
 python scripts/eval_report.py       # 평가 결과 표 → eval/results.md
+python scripts/eval_retrieval.py    # 검색 품질 평가 → eval/retrieval.md (Claude API를 쓰지 않음)
 python scripts/check_mcp.py         # MCP 서버를 띄워 도구 호출 확인 (Claude API를 쓰지 않음)
 pytest                              # 테스트
 ```
@@ -154,6 +158,7 @@ pytest                              # 테스트
 | `src/dart_qa/agent.py` | 도구 루프: Claude가 도구를 부르면 실행해 돌려주고, 토큰·비용·시간을 기록한다 |
 | `src/dart_qa/mcp_server.py` | MCP 서버: 같은 도구 두 개를 MCP(stdio)로 공개한다 |
 | `src/dart_qa/grading.py` | 평가 자동 채점: 답에서 금액·비율·핵심어·결론을 찾는다 |
+| `src/dart_qa/retrieval_eval.py` | 검색 품질 평가: 정답 근거가 든 청크의 순위로 Hit@k와 MRR을 계산한다 |
 | `scripts/build_corpus.py` | 대상 회사 8곳의 사업보고서 → `data/processed/chunks.jsonl` |
 | `scripts/build_index.py` | 청크 → 검색 인덱스(`data/index/qdrant`), 예시 질문으로 확인 |
 | `scripts/search.py` | 질문을 넣어 직접 검색해 보기 |
@@ -161,9 +166,11 @@ pytest                              # 테스트
 | `scripts/run_eval.py` | 평가 세트를 한 설정(모델 × 도구 유무)으로 돌려 `eval/runs/`에 기록 |
 | `scripts/eval_report.py` | 실행 기록과 사람 판정(`eval/reviews.jsonl`)을 모아 `eval/results.md` 표를 만든다 |
 | `scripts/check_mcp.py` | MCP 서버를 하위 프로세스로 띄워 도구 목록, 호출, 오류 응답, 걸린 시간을 확인한다 |
+| `scripts/eval_retrieval.py` | 질문 그대로와 에이전트의 실제 검색어로 검색 품질을 재서 `eval/retrieval.md`에 쓴다 |
 | `eval/questions.jsonl` | 평가 질문 25개와 정답 (DART 숫자, 사업보고서 원문에서 뽑음) |
+| `eval/retrieval_gold.jsonl` | 검색이 필요한 10문항의 정답 근거 구절 |
 
 ## 개발 방식
 
-- Claude Code(AI 코딩 도구)로 구현하고, 테스트 78개(`pytest`)와 위 평가로 검증했습니다.
-- 왜 그렇게 만들었는지는 [docs/decisions.md](docs/decisions.md)에 결정 22개로 남겼습니다. 예를 들어 프레임워크 대신 도구 루프를 직접 짠 이유(15번), 계산을 도구로 옮긴 이유(16번), 기본 모델을 Haiku로 정한 근거(20번), MCP 서버를 같은 도구 정의로 만든 이유(22번)가 있습니다.
+- Claude Code(AI 코딩 도구)로 구현하고, 테스트 83개(`pytest`)와 위 평가로 검증했습니다.
+- 왜 그렇게 만들었는지는 [docs/decisions.md](docs/decisions.md)에 결정 23개로 남겼습니다. 예를 들어 프레임워크 대신 도구 루프를 직접 짠 이유(15번), 계산을 도구로 옮긴 이유(16번), 기본 모델을 Haiku로 정한 근거(20번), MCP 서버를 같은 도구 정의로 만든 이유(22번)가 있습니다.
