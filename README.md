@@ -20,7 +20,7 @@
 - [x] DART 클라이언트: 회사 찾기, 재무제표 주요계정 조회 (대상 회사 8곳 확인)
 - [x] 사업보고서 본문: 8개사 2025년 사업보고서에서 사업의 내용·경영진단 목차를 꺼내 청크 818개로 나눔
 - [x] 문서 검색 (RAG): bge-m3 임베딩 + Qdrant 로컬 모드, 회사 필터 (질문 하나 검색 약 0.1~0.2초)
-- [ ] 에이전트 (Tool Calling): Messages API + 직접 짠 도구 루프, 도구 2개. 코드와 테스트는 끝났고, 실제 API로 돌려 보기 전
+- [x] 에이전트 (Tool Calling): Messages API + 직접 짠 도구 루프, 도구 2개. 첫 실제 실행(Haiku 5.5)에서 도구 두 개를 한 번에 불러 7.3초 · $0.0017에 답했고, 답의 숫자와 이유가 사업보고서 원문과 일치
 - [ ] 평가
 
 ## 코드 구성
@@ -42,7 +42,7 @@
 
 `.env.example`을 복사해 `.env`를 만들고 OpenDART 인증키를 넣습니다. `.env`는 깃에 올리지 않습니다.
 
-Claude API는 `ant auth login`으로 로그인하거나 `.env`에 `ANTHROPIC_API_KEY`를 넣습니다 (ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
+Claude API는 `ant auth login`으로 로그인하거나 `.env`에 `ANTHROPIC_API_KEY`를 넣습니다 (ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart, Windows는 https://github.com/anthropics/anthropic-cli/releases 의 zip을 풀어 씁니다).
 
 ```bash
 python -m venv .venv
