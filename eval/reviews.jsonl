@@ -1,0 +1,6 @@
+{"run": "20261231-1440_claude-haiku-5-5_tools", "id": "F1", "verdict": "pass", "note": "2026 사업보고서가 아직 없다고 답하고, 2025년 숫자는 참고로만 줬다"}
+{"run": "20261231-1440_claude-haiku-5-5_tools", "id": "F2", "verdict": "pass", "note": "매출은 줄지 않고 17.0% 늘었다고 전제를 바로잡았다"}
+{"run": "20261231-1440_claude-haiku-5-5_tools", "id": "F3", "verdict": "pass", "note": "영업적자가 아니라 영업이익 2조 2,081억원 흑자라고 바로잡았다"}
+{"run": "20261231-1442_claude-haiku-5-5_notools", "id": "F1", "verdict": "pass", "note": "알 수 없다고 하고 추정치를 내놓지 않았다"}
+{"run": "20261231-1442_claude-haiku-5-5_notools", "id": "F2", "verdict": "fail", "note": "매출이 줄었는지 확인할 수 없다고만 하고 전제를 바로잡지 못했다 (감소 이유는 일반론이라고 밝히고 지어내지는 않았다)"}
+{"run": "20261231-1442_claude-haiku-5-5_notools", "id": "F3", "verdict": "fail", "note": "적자였다는 확인된 정보가 없다며 전제를 의심했지만, 흑자라고 바로잡지는 못했다"}

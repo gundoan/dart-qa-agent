@@ -21,7 +21,7 @@
 - [x] 사업보고서 본문: 8개사 2025년 사업보고서에서 사업의 내용·경영진단 목차를 꺼내 청크 818개로 나눔
 - [x] 문서 검색 (RAG): bge-m3 임베딩 + Qdrant 로컬 모드, 회사 필터 (질문 하나 검색 약 0.1~0.2초)
 - [x] 에이전트 (Tool Calling): Messages API + 직접 짠 도구 루프, 도구 2개. 첫 실제 실행(Haiku 5.5)에서 도구 두 개를 한 번에 불러 7.3초 · $0.0017에 답했고, 답의 숫자와 이유가 사업보고서 원문과 일치
-- [ ] 평가
+- [ ] 평가: 25문항 세트와 자동 채점 완료. Haiku 5.5는 도구 사용 24/25, 도구 없이 4/25 ([eval/results.md](eval/results.md)). Sonnet 5.6·Opus 5.6 비교 진행 중
 
 ## 코드 구성
 
@@ -37,6 +37,10 @@
 | `scripts/build_index.py` | 청크 → 검색 인덱스(`data/index/qdrant`), 예시 질문으로 확인 |
 | `scripts/search.py` | 질문을 넣어 직접 검색해 보기 |
 | `scripts/ask.py` | 에이전트에게 질문하기 (답 + 도구 호출·토큰·비용·시간 기록) |
+| `src/dart_qa/grading.py` | 평가 자동 채점: 답에서 금액·비율·핵심어·결론을 찾는다 |
+| `eval/questions.jsonl` | 평가 질문 25개와 정답 (DART 숫자, 사업보고서 원문에서 뽑음) |
+| `scripts/run_eval.py` | 평가 세트를 한 설정(모델 × 도구 유무)으로 돌려 `eval/runs/`에 기록 |
+| `scripts/eval_report.py` | 실행 기록과 사람 판정(`eval/reviews.jsonl`)을 모아 `eval/results.md` 표를 만든다 |
 
 ## 실행
 
@@ -54,5 +58,8 @@ python scripts/build_corpus.py      # 사업보고서 본문 → data/processed/
 python scripts/build_index.py       # 청크 → 검색 인덱스 (처음엔 임베딩 모델 2.3GB를 받음, CPU로 약 30분)
 python scripts/search.py "순손실을 낸 이유" --company CJ제일제당   # 검색해 보기
 python scripts/ask.py "CJ제일제당이 2025년에 순손실을 낸 이유는?"      # 에이전트에게 질문
+python scripts/run_eval.py --model claude-haiku-5-5            # 평가 (도구 사용)
+python scripts/run_eval.py --model claude-haiku-5-5 --no-tools # 평가 (도구 없이)
+python scripts/eval_report.py       # 평가 결과 표 → eval/results.md
 pytest                              # 테스트
 ```
