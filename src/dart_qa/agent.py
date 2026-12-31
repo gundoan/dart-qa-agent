@@ -19,6 +19,9 @@ from typing import Any
 from dart_qa.tools import TOOLS, Toolbox
 
 DEFAULT_MODEL = "claude-haiku-5-5"
+# 평가 기록에 남는 에이전트 버전. 프롬프트나 도구를 바꾸면 올린다.
+# v1: 처음 버전 (결정 19, 20번) / v2: 도구가 영업이익률·순이익률·부채비율을 계산 (결정 21번)
+AGENT_VERSION = "v2"
 MAX_TOKENS = 8000  # 생각(thinking)도 이 한도 안에서 쓴다
 MAX_REQUESTS = 10  # 한 질문에 API를 이보다 많이 부르면 멈춘다 (비용 안전장치)
 

@@ -1,6 +1,7 @@
 """평가 질문 세트를 한 설정(모델 × 도구 유무)으로 돌리고, 질문마다 답·채점·시간·비용을 기록한다.
 
 결과는 eval/runs/<시각>_<모델>_<tools|notools>.jsonl 에 한 줄씩 쌓인다 (중간에 멈춰도 그때까지는 남는다).
+줄마다 에이전트 버전(agent.AGENT_VERSION)이 남아, 프롬프트나 도구를 바꾸기 전후 결과를 구분할 수 있다.
 
 실행 예:
     python scripts/run_eval.py                                   # Haiku 5.5, 도구 사용
@@ -20,7 +21,7 @@ from datetime import date, datetime
 import anthropic
 from dotenv import load_dotenv
 
-from dart_qa.agent import DEFAULT_MODEL, ask
+from dart_qa.agent import AGENT_VERSION, DEFAULT_MODEL, ask
 from dart_qa.dart import PROJECT_ROOT
 from dart_qa.grading import grade
 from dart_qa.tools import Toolbox
@@ -45,6 +46,7 @@ def run_one(q: dict, args, client, toolbox) -> dict:
         "id": q["id"],
         "category": q["category"],
         "question": q["question"],
+        "version": AGENT_VERSION,
         "model": args.model,
         "use_tools": not args.no_tools,
         "effort": args.effort,
@@ -117,7 +119,7 @@ def main() -> int:
     RUNS_DIR.mkdir(parents=True, exist_ok=True)
     mode = "notools" if args.no_tools else "tools"
     out_path = RUNS_DIR / f"{datetime.now():%Y%m%d-%H%M}_{args.model}_{mode}.jsonl"
-    print(f"{len(questions)}문항 · {args.model} · {mode} · 기록: {out_path.relative_to(PROJECT_ROOT)}\n")
+    print(f"{len(questions)}문항 · {args.model} · {mode} · 에이전트 {AGENT_VERSION} · 기록: {out_path.relative_to(PROJECT_ROOT)}\n")
 
     rows: list[dict] = []
     spent = 0.0
