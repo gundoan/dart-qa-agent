@@ -12,6 +12,7 @@ dependencies = [
     "python-dotenv>=1.0",
     "qdrant-client>=1.21",
     "sentence-transformers>=6.3",
+    "anthropic>=2.25",
 ]
 
 [project.optional-dependencies]
