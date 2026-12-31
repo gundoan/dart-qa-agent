@@ -1,7 +1,8 @@
 """에이전트가 부르는 도구 두 개: 재무 숫자 조회(DART)와 사업보고서 검색(RAG). (결정 16번)
 
 - get_financials: 재무제표 주요계정. 숫자는 도구가 계산까지 끝내서 준다
-  (조·억 표기, 전년 대비 증감률, 흑자·적자 전환). 모델이 숫자를 옮기거나 계산하다 틀리는 일을 줄이려는 것이다.
+  (조·억 표기, 전년 대비 증감률, 흑자·적자 전환, 영업이익률·순이익률·부채비율). 모델이 숫자를 옮기거나
+  계산하다 틀리는 일을 줄이려는 것이다. 비율은 평가에서 찾은 문제 때문에 넣었다 (결정 21번).
 - search_reports: 사업보고서 본문 검색. 결과마다 목차와 원문 링크가 붙어 출처로 쓴다.
 
 도구 결과는 모델이 읽을 JSON 글자로 돌려준다. 잘못된 입력이나 자료 없음은 오류 결과(is_error)로 알려,
@@ -30,7 +31,8 @@ TOOLS: list[dict[str, Any]] = [
             "당기순이익, 자산·부채·자본총계 등. 재무 숫자가 필요한 질문이면 반드시 이 도구로 숫자를 가져온다. "
             "상장사 전체를 조회할 수 있다. 연결 재무제표를 우선하고, 없으면 별도 재무제표를 준다. "
             "금액은 '27조 3,426억원'처럼 읽기 쉬운 표기와 원 단위 정수로 주고, 전년 대비 증감률과 "
-            "흑자·적자 전환도 계산해 준다. 숫자를 직접 계산하지 말고 이 값을 그대로 쓴다."
+            "흑자·적자 전환, 영업이익률·순이익률·부채비율(당기·전기·%p 변화)도 계산해 준다. "
+            "증감률과 비율은 직접 계산하지 말고 이 값을 그대로 쓴다."
         ),
         "input_schema": {
             "type": "object",
@@ -99,6 +101,47 @@ def describe_change(current: int | None, previous: int | None) -> dict[str, Any]
     return {"change_pct": round((current - previous) / previous * 100, 1)}
 
 
+# 도구가 계산해 주는 비율: (이름, 분자 계정, 분모 계정 후보, 식). 계정 이름은 앞부분으로 찾는다
+# ('영업이익'은 '영업이익(손실)'도, '당기순이익'은 '당기순이익(손실)'도 찾는다).
+RATIOS = [
+    ("영업이익률", ("영업이익",), ("매출액", "영업수익", "수익(매출액)"), "영업이익 ÷ 매출액 × 100"),
+    ("순이익률", ("당기순이익",), ("매출액", "영업수익", "수익(매출액)"), "당기순이익 ÷ 매출액 × 100"),
+    ("부채비율", ("부채총계",), ("자본총계",), "부채총계 ÷ 자본총계 × 100"),
+]
+
+
+def _find_account(accounts: list[dict], prefixes: tuple[str, ...]) -> dict | None:
+    for prefix in prefixes:
+        for a in accounts:
+            if a["account"].startswith(prefix):
+                return a
+    return None
+
+
+def _percent(numerator: int | None, denominator: int | None) -> float | None:
+    if numerator is None or denominator is None or denominator <= 0:  # 매출이나 자본이 0 이하면 비율이 뜻이 없다
+        return None
+    return round(numerator / denominator * 100, 1)
+
+
+def compute_ratios(accounts: list[dict]) -> list[dict[str, Any]]:
+    """영업이익률·순이익률·부채비율을 당기와 전기로 계산한다. 계정이 없거나 분모가 0 이하면 그 비율은 뺀다."""
+    ratios = []
+    for name, numerators, denominators, formula in RATIOS:
+        num, den = _find_account(accounts, numerators), _find_account(accounts, denominators)
+        if num is None or den is None:
+            continue
+        current = _percent(num["current_won"], den["current_won"])
+        if current is None:
+            continue
+        previous = _percent(num["previous_won"], den["previous_won"])
+        item: dict[str, Any] = {"ratio": name, "formula": formula, "current_pct": current, "previous_pct": previous}
+        if previous is not None:
+            item["change_pp"] = round(current - previous, 1)
+        ratios.append(item)
+    return ratios
+
+
 def get_financials(dart: DartClient, company: str, year: int) -> dict[str, Any]:
     found = dart.find_company(company)
     if not found:
@@ -136,6 +179,7 @@ def get_financials(dart: DartClient, company: str, year: int) -> dict[str, Any]:
         "current_period": rows[0]["current_period"],
         "previous_period": rows[0]["previous_period"],
         "accounts": accounts,
+        "ratios": compute_ratios(accounts),
         "source": SOURCE_URL.format(rcept_no=rows[0]["rcept_no"]),
     }
 

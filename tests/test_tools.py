@@ -8,6 +8,7 @@ from dart_qa.tools import (
     MAX_RESULTS,
     Toolbox,
     ToolError,
+    compute_ratios,
     describe_change,
     format_won,
     get_financials,
@@ -79,6 +80,49 @@ def test_get_financials_formats_and_compares():
     assert profit["current"] == "-4,170억원"
     assert profit["change"] == "적자전환"
     assert profit["current_won"] == -417_000_000_000
+
+
+def account(name, current, previous):
+    return {"account": name, "current_won": current, "previous_won": previous}
+
+
+def test_compute_ratios_from_hyundai_numbers():
+    # 현대자동차 2025 사업보고서 (연결, 백만원 단위를 원으로): 본문에도 영업이익률 6.2%, 1.9%p 하락으로 나온다
+    accounts = [
+        account("매출액", 186_254_472_000_000, 175_231_200_000_000),
+        account("영업이익", 11_467_851_000_000, 14_239_600_000_000),
+        account("당기순이익(손실)", 10_364_775_000_000, 13_229_908_000_000),
+        account("부채총계", 241_196_612_000_000, 219_522_500_000_000),
+        account("자본총계", 127_648_237_000_000, 120_275_900_000_000),
+    ]
+    ratios = {r["ratio"]: r for r in compute_ratios(accounts)}
+    assert ratios["영업이익률"] == {
+        "ratio": "영업이익률",
+        "formula": "영업이익 ÷ 매출액 × 100",
+        "current_pct": 6.2,
+        "previous_pct": 8.1,
+        "change_pp": -1.9,
+    }
+    assert ratios["순이익률"]["current_pct"] == 5.6
+    assert ratios["부채비율"]["current_pct"] == 189.0
+
+
+def test_compute_ratios_skips_missing_or_meaningless():
+    assert compute_ratios([account("매출액", 100, 100)]) == []  # 분자 계정이 없다
+    no_equity = [account("부채총계", 100, 100), account("자본총계", -50, 10)]  # 자본잠식이면 부채비율이 뜻이 없다
+    assert compute_ratios(no_equity) == []
+    first_year = [account("영업수익", 200, None), account("영업이익(손실)", 30, None)]  # 이름이 다른 계정, 전기 없음
+    assert compute_ratios(first_year) == [
+        {"ratio": "영업이익률", "formula": "영업이익 ÷ 매출액 × 100", "current_pct": 15.0, "previous_pct": None}
+    ]
+
+
+def test_get_financials_includes_ratios():
+    rows = ROWS + [row("영업이익", 1_233_600_000_000, 1_452_100_000_000)]
+    result = get_financials(FakeDart([CJ], rows), "CJ제일제당", 2025)
+    ratios = {r["ratio"]: r for r in result["ratios"]}
+    assert ratios["영업이익률"]["current_pct"] == 4.5
+    assert ratios["순이익률"]["current_pct"] == -1.5
 
 
 def test_get_financials_falls_back_to_separate_statements():
