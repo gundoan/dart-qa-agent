@@ -20,7 +20,7 @@
 - [x] DART 클라이언트: 회사 찾기, 재무제표 주요계정 조회 (대상 회사 8곳 확인)
 - [x] 사업보고서 본문: 8개사 2025년 사업보고서에서 사업의 내용·경영진단 목차를 꺼내 청크 818개로 나눔
 - [x] 문서 검색 (RAG): bge-m3 임베딩 + Qdrant 로컬 모드, 회사 필터 (질문 하나 검색 약 0.1~0.2초)
-- [ ] 에이전트 (Tool Calling)
+- [ ] 에이전트 (Tool Calling): Messages API + 직접 짠 도구 루프, 도구 2개. 코드와 테스트는 끝났고, 실제 API로 돌려 보기 전
 - [ ] 평가
 
 ## 코드 구성
@@ -31,13 +31,18 @@
 | `src/dart_qa/report.py` | 사업보고서 원문(XML) 파서: 목차 경로가 붙은 문단과 표 행으로 바꾼다 |
 | `src/dart_qa/chunking.py` | 본문을 검색용 청크(최대 800자)로 자른다 |
 | `src/dart_qa/search.py` | 청크를 임베딩해 Qdrant에 넣고, 질문과 가까운 청크를 찾는다 (회사 필터) |
+| `src/dart_qa/tools.py` | 에이전트의 도구 두 개: 재무 숫자 조회(계산까지), 사업보고서 검색 |
+| `src/dart_qa/agent.py` | 도구 루프: Claude가 도구를 부르면 실행해 돌려주고, 토큰·비용·시간을 기록한다 |
 | `scripts/build_corpus.py` | 대상 회사 8곳의 사업보고서 → `data/processed/chunks.jsonl` |
 | `scripts/build_index.py` | 청크 → 검색 인덱스(`data/index/qdrant`), 예시 질문으로 확인 |
 | `scripts/search.py` | 질문을 넣어 직접 검색해 보기 |
+| `scripts/ask.py` | 에이전트에게 질문하기 (답 + 도구 호출·토큰·비용·시간 기록) |
 
 ## 실행
 
 `.env.example`을 복사해 `.env`를 만들고 OpenDART 인증키를 넣습니다. `.env`는 깃에 올리지 않습니다.
+
+Claude API는 `ant auth login`으로 로그인하거나 `.env`에 `ANTHROPIC_API_KEY`를 넣습니다 (ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart).
 
 ```bash
 python -m venv .venv
@@ -48,5 +53,6 @@ python scripts/check_companies.py   # 대상 회사 8곳이 조회되는지 확�
 python scripts/build_corpus.py      # 사업보고서 본문 → data/processed/chunks.jsonl
 python scripts/build_index.py       # 청크 → 검색 인덱스 (처음엔 임베딩 모델 2.3GB를 받음, CPU로 약 30분)
 python scripts/search.py "순손실을 낸 이유" --company CJ제일제당   # 검색해 보기
+python scripts/ask.py "CJ제일제당이 2025년에 순손실을 낸 이유는?"      # 에이전트에게 질문
 pytest                              # 테스트
 ```
