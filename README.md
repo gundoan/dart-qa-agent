@@ -18,10 +18,19 @@
 
 - [x] 프로젝트 시작, 결정 기록 ([docs/decisions.md](docs/decisions.md))
 - [x] DART 클라이언트: 회사 찾기, 재무제표 주요계정 조회 (대상 회사 8곳 확인)
-- [ ] 사업보고서 본문 받기
+- [x] 사업보고서 본문: 8개사 2025년 사업보고서에서 사업의 내용·경영진단 목차를 꺼내 청크 818개로 나눔
 - [ ] 문서 검색 (RAG)
 - [ ] 에이전트 (Tool Calling)
 - [ ] 평가
+
+## 코드 구성
+
+| 파일 | 하는 일 |
+|---|---|
+| `src/dart_qa/dart.py` | OpenDART API 클라이언트: 회사 찾기, 재무제표 주요계정, 공시 원본 받기 |
+| `src/dart_qa/report.py` | 사업보고서 원문(XML) 파서: 목차 경로가 붙은 문단과 표 행으로 바꾼다 |
+| `src/dart_qa/chunking.py` | 본문을 검색용 청크(최대 800자)로 자른다 |
+| `scripts/build_corpus.py` | 대상 회사 8곳의 사업보고서 → `data/processed/chunks.jsonl` |
 
 ## 실행
 
@@ -33,5 +42,6 @@ python -m venv .venv
 pip install -e ".[dev]"
 
 python scripts/check_companies.py   # 대상 회사 8곳이 조회되는지 확인
+python scripts/build_corpus.py      # 사업보고서 본문 → data/processed/chunks.jsonl
 pytest                              # 테스트
 ```
