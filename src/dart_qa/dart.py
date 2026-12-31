@@ -97,6 +97,15 @@ def match_companies(companies: list[Company], query: str) -> list[Company]:
     return [c for c in companies if key in normalize_name(c.name)]
 
 
+def _error_from_xml(content: bytes) -> DartError:
+    """zip을 기대한 요청에 오류가 나면, zip 대신 상태 코드가 담긴 XML이 온다."""
+    try:
+        root = ET.fromstring(content)
+    except ET.ParseError:
+        return DartError("?", "응답을 해석하지 못했습니다")
+    return DartError(root.findtext("status") or "?", root.findtext("message") or "")
+
+
 def load_api_key() -> str:
     load_dotenv(PROJECT_ROOT / ".env")
     key = os.environ.get("DART_API_KEY", "").strip()
@@ -151,15 +160,27 @@ class DartClient:
     def _download_corp_codes(self) -> list[Company]:
         content = self._get("corpCode.xml").content
         if not zipfile.is_zipfile(io.BytesIO(content)):
-            # 오류일 때는 zip 대신 상태 코드가 담긴 XML이 온다.
-            try:
-                root = ET.fromstring(content)
-            except ET.ParseError:
-                raise DartError("?", "고유번호 목록 응답을 해석하지 못했습니다") from None
-            raise DartError(root.findtext("status") or "?", root.findtext("message") or "")
+            raise _error_from_xml(content)
         with zipfile.ZipFile(io.BytesIO(content)) as zf:
             xml_bytes = zf.read(zf.namelist()[0])
         return parse_corp_codes(xml_bytes)
+
+    def document(self, rcept_no: str) -> dict[str, bytes]:
+        """공시서류 원본(zip)을 받아 {파일 이름: 내용}으로 돌려준다.
+
+        받은 zip은 data/raw/docs에 저장해 두고 다시 쓴다.
+        """
+        cache = self._cache_dir / "docs" / f"{rcept_no}.zip"
+        if cache.exists():
+            content = cache.read_bytes()
+        else:
+            content = self._get("document.xml", rcept_no=rcept_no).content
+            if not zipfile.is_zipfile(io.BytesIO(content)):
+                raise _error_from_xml(content)
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            cache.write_bytes(content)
+        with zipfile.ZipFile(io.BytesIO(content)) as zf:
+            return {name: zf.read(name) for name in zf.namelist()}
 
     def find_company(self, query: str) -> list[Company]:
         return match_companies(self.companies(), query)

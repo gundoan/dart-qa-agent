@@ -1,4 +1,11 @@
-from dart_qa.dart import Company, match_companies, normalize_name, parse_amount, parse_corp_codes
+from dart_qa.dart import (
+    Company,
+    _error_from_xml,
+    match_companies,
+    normalize_name,
+    parse_amount,
+    parse_corp_codes,
+)
 
 
 def test_parse_amount():
@@ -60,3 +67,15 @@ def test_partial_name_returns_all_candidates():
 
 def test_name_match_ignores_case():
     assert match_companies(COMPANIES, "naver") == [COMPANIES[2]]
+
+
+def test_error_from_xml_reads_status():
+    # zip 대신 오류 XML이 오면 상태 코드와 메시지를 꺼낸다.
+    content = "<result><status>014</status><message>파일이 존재하지 않습니다.</message></result>".encode("utf-8")
+    error = _error_from_xml(content)
+    assert error.status == "014"
+    assert error.message == "파일이 존재하지 않습니다."
+
+
+def test_error_from_xml_handles_garbage():
+    assert _error_from_xml(b"not xml").status == "?"
