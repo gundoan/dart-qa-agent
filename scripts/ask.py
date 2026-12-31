@@ -69,6 +69,16 @@ def main() -> int:
     except anthropic.PaymentRequiredError:
         print("Claude API 크레딧이 없습니다. Claude Console의 Billing에서 충전해 주세요.")
         return 1
+    except anthropic.BadRequestError as e:
+        if "usage limits" in str(e):  # Console에서 직접 정한 월 지출 한도에 닿으면 400이 온다
+            print("설정한 월 지출 한도에 도달했습니다. 오류가 풀리는 시각은 아래 메시지에 있습니다.")
+            print("더 쓰려면 Claude Console의 Spend limits에서 한도를 올려 주세요.")
+            print(e)
+            return 1
+        if "credit balance" in str(e):
+            print("Claude API 크레딧이 부족합니다. Claude Console의 Billing에서 충전해 주세요.")
+            return 1
+        raise
     except anthropic.CredentialsError:
         print("ant 로그인 정보를 읽지 못했습니다. `ant auth login`을 다시 실행해 주세요.")
         return 1
