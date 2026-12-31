@@ -1,0 +1,11 @@
+# 비밀값 (API 키)
+.env
+
+# 파이썬
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 내려받은 원본 데이터 (다시 받을 수 있고 용량이 큼)
+data/raw/
