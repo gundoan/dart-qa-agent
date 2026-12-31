@@ -22,6 +22,8 @@
 - [x] 문서 검색 (RAG): bge-m3 임베딩 + Qdrant 로컬 모드, 회사 필터 (질문 하나 검색 약 0.1~0.2초)
 - [x] 에이전트 (Tool Calling): Messages API + 직접 짠 도구 루프, 도구 2개. 첫 실제 실행(Haiku 5.5)에서 도구 두 개를 한 번에 불러 7.3초 · $0.0017에 답했고, 답의 숫자와 이유가 사업보고서 원문과 일치
 - [x] 평가: 25문항 × 3개 모델 × 도구 유무. 도구를 쓰면 Haiku 24/25 · Sonnet 25/25 · Opus 24/25, 도구 없이는 4 · 15 · 12/25. 질문당 비용은 Haiku $0.0010 · Sonnet $0.0205 · Opus $0.0376 ([eval/results.md](eval/results.md))
+- [x] 평가에서 찾은 문제 고치기 (v2): "직접 계산하지 않는다"는 지시와 비율 질문이 부딪쳐, 비율 문항 9번 중 8번은 모델이 지시를 어기고 직접 계산했고 지시를 지킨 1번(Opus)은 답을 못 했다. 도구가 영업이익률·순이익률·부채비율을 계산하게 바꾼 뒤 Opus도 3/3, Haiku 전체 재측정은 24/25로 다른 문항이 나빠지지 않았다 (결정 21번)
+- [ ] 남은 개선 후보: 검색어가 한쪽으로 쏠려 핵심 문단을 놓치는 문제 (Haiku D2). 키워드 검색 혼합, 다시 찾기
 
 ## 코드 구성
 
@@ -60,6 +62,7 @@ python scripts/search.py "순손실을 낸 이유" --company CJ제일제당   # 
 python scripts/ask.py "CJ제일제당이 2025년에 순손실을 낸 이유는?"      # 에이전트에게 질문
 python scripts/run_eval.py --model claude-haiku-5-5            # 평가 (도구 사용)
 python scripts/run_eval.py --model claude-haiku-5-5 --no-tools # 평가 (도구 없이)
+python scripts/run_eval.py --model claude-opus-5-6 --ids B2,B3,C2  # 일부 문항만 다시
 python scripts/eval_report.py       # 평가 결과 표 → eval/results.md
 pytest                              # 테스트
 ```
