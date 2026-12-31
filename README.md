@@ -2,7 +2,7 @@
 
 전자공시(DART) 데이터를 근거로 기업의 재무 숫자와 실적의 이유를 출처와 함께 답하는 금융 Q&A 에이전트입니다.
 
-금융 질문에는 정확한 숫자와 출처가 필요한데, LLM은 기억에 기대 그럴듯하지만 틀린 숫자를 말할 수 있습니다. 이 에이전트는 숫자를 OpenDART API 도구로 가져오고, 이유는 사업보고서 본문 검색(RAG)으로 찾아 답합니다. 그리고 "도구와 검색을 붙이면 얼마나 정확해지고, 그 대가로 비용과 시간이 얼마나 드는가"를 평가로 잽니다.
+금융 질문에는 정확한 숫자와 출처가 필요한데, LLM은 기억에 기대 그럴듯하지만 틀린 숫자를 말할 수 있습니다. 이 에이전트는 숫자를 OpenDART API 도구로 가져오고, 이유는 사업보고서 본문 검색(RAG)으로 찾아 답합니다. 그리고 "도구와 검색을 붙이면 얼마나 정확해지고, 그 대가로 비용과 시간이 얼마나 드는가"를 평가로 잽니다. 같은 도구는 [MCP 서버](#mcp-서버)로도 공개했습니다.
 
 > 2026-12 시작 · 진행 중
 
@@ -72,6 +72,26 @@ flowchart LR
 
 재무 숫자는 DART에서 조회되는 상장사면 물어볼 수 있습니다. 본문 검색은 8개사의 2025년 사업보고서가 대상입니다: 삼성전자, 현대자동차, LG에너지솔루션, 셀트리온, NAVER, 한화에어로스페이스, HD현대중공업, CJ제일제당 (업종이 겹치지 않게 고름, 이유는 [결정 7번](docs/decisions.md)).
 
+## MCP 서버
+
+같은 도구 두 개(get_financials, search_reports)를 [MCP](https://modelcontextprotocol.io)(Model Context Protocol) 서버로도 공개합니다. MCP를 지원하는 앱(예: Claude Desktop)에 연결하면, 그 앱의 모델이 이 도구로 DART 숫자와 사업보고서 본문을 직접 찾아 답합니다. 에이전트와 같은 도구 정의와 코드를 그대로 쓰고, 모델은 앱이 돌리므로 이 서버는 Claude API를 부르지 않습니다 ([결정 22번](docs/decisions.md)).
+
+`pip install -e .` 후 MCP 클라이언트 설정에 다음처럼 넣습니다 (Claude Desktop은 `%APPDATA%\Claude\claude_desktop_config.json`). 경로는 저장소를 받은 위치로 바꿉니다.
+
+```json
+{
+  "mcpServers": {
+    "dart-qa": {
+      "command": "C:\\path\\to\\dart-qa-agent\\.venv\\Scripts\\dart-qa-mcp.exe"
+    }
+  }
+}
+```
+
+- **통신**: stdio입니다. 앱이 이 컴퓨터에서 서버를 실행하므로 DART 키(`.env`)와 검색 인덱스가 밖으로 나가지 않습니다.
+- **확인**: `scripts/check_mcp.py`로 서버를 띄워 SDK의 MCP 클라이언트로 연결했습니다. get_financials 0.4초, search_reports는 첫 호출 10.8초(임베딩 모델 불러오기), 두 번째부터 0.1초였습니다. 잘못된 입력은 오류 결과로, 없는 도구는 MCP 오류로 돌아옵니다. 실제 앱(Claude Desktop 등)에서는 아직 연결해 보지 않았습니다.
+- **한계**: 검색 인덱스(Qdrant 로컬 모드)는 한 번에 한 프로세스만 열 수 있습니다. 서버가 한 번 검색한 뒤로는, 서버가 떠 있는 동안 `ask.py`나 `run_eval.py`를 함께 쓸 수 없습니다.
+
 ## 평가 방법
 
 - 질문 25개, 여섯 유형: 숫자 조회 6, 증감·계산 5, 비교 2, 이유·설명 6, 숫자+이유 3, 함정 3 ([eval/questions.jsonl](eval/questions.jsonl))
@@ -96,7 +116,7 @@ flowchart LR
 - **검색어 쏠림**: Haiku가 검색어를 한쪽('방산 수출')으로 잡아 핵심 문단을 놓쳤습니다(D2). 키워드 검색(BM25) 혼합, 결과가 부족하면 검색어를 바꿔 다시 찾기를 시험할 예정입니다.
 - **범위**: 본문 검색은 8개사, 2025년 사업보고서 한 해, 두 목차만 다룹니다.
 - **평가 규모**: 25문항이라 모델 간 1~2문항 차이는 우연일 수 있고, 문항마다 한 번씩 돌린 결과입니다. 핵심어 채점은 일반론으로도 통과할 수 있어 사람 판정으로 보완합니다.
-- **대화**: 지금은 한 번 묻고 답하는 구조입니다. 이어지는 질문(멀티턴), MCP 서버로 도구 공개, 검색 품질 지표가 다음 할 일입니다.
+- **대화**: 지금은 한 번 묻고 답하는 구조입니다. 이어지는 질문(멀티턴)과 검색 품질 지표가 다음 할 일입니다.
 
 ## 실행
 
@@ -118,6 +138,7 @@ python scripts/run_eval.py --model claude-haiku-5-5            # 평가 (도구 
 python scripts/run_eval.py --model claude-haiku-5-5 --no-tools # 평가 (도구 없이)
 python scripts/run_eval.py --model claude-opus-5-6 --ids B2,B3,C2  # 일부 문항만 다시
 python scripts/eval_report.py       # 평가 결과 표 → eval/results.md
+python scripts/check_mcp.py         # MCP 서버를 띄워 도구 호출 확인 (Claude API를 쓰지 않음)
 pytest                              # 테스트
 ```
 
@@ -131,6 +152,7 @@ pytest                              # 테스트
 | `src/dart_qa/search.py` | 청크를 임베딩해 Qdrant에 넣고, 질문과 가까운 청크를 찾는다 (회사 필터) |
 | `src/dart_qa/tools.py` | 에이전트의 도구 두 개: 재무 숫자 조회(계산까지), 사업보고서 검색 |
 | `src/dart_qa/agent.py` | 도구 루프: Claude가 도구를 부르면 실행해 돌려주고, 토큰·비용·시간을 기록한다 |
+| `src/dart_qa/mcp_server.py` | MCP 서버: 같은 도구 두 개를 MCP(stdio)로 공개한다 |
 | `src/dart_qa/grading.py` | 평가 자동 채점: 답에서 금액·비율·핵심어·결론을 찾는다 |
 | `scripts/build_corpus.py` | 대상 회사 8곳의 사업보고서 → `data/processed/chunks.jsonl` |
 | `scripts/build_index.py` | 청크 → 검색 인덱스(`data/index/qdrant`), 예시 질문으로 확인 |
@@ -138,9 +160,10 @@ pytest                              # 테스트
 | `scripts/ask.py` | 에이전트에게 질문하기 (답 + 도구 호출·토큰·비용·시간 기록) |
 | `scripts/run_eval.py` | 평가 세트를 한 설정(모델 × 도구 유무)으로 돌려 `eval/runs/`에 기록 |
 | `scripts/eval_report.py` | 실행 기록과 사람 판정(`eval/reviews.jsonl`)을 모아 `eval/results.md` 표를 만든다 |
+| `scripts/check_mcp.py` | MCP 서버를 하위 프로세스로 띄워 도구 목록, 호출, 오류 응답, 걸린 시간을 확인한다 |
 | `eval/questions.jsonl` | 평가 질문 25개와 정답 (DART 숫자, 사업보고서 원문에서 뽑음) |
 
 ## 개발 방식
 
-- Claude Code(AI 코딩 도구)로 구현하고, 테스트 73개(`pytest`)와 위 평가로 검증했습니다.
-- 왜 그렇게 만들었는지는 [docs/decisions.md](docs/decisions.md)에 결정 21개로 남겼습니다. 예를 들어 프레임워크 대신 도구 루프를 직접 짠 이유(15번), 계산을 도구로 옮긴 이유(16번), 기본 모델을 Haiku로 정한 근거(20번)가 있습니다.
+- Claude Code(AI 코딩 도구)로 구현하고, 테스트 78개(`pytest`)와 위 평가로 검증했습니다.
+- 왜 그렇게 만들었는지는 [docs/decisions.md](docs/decisions.md)에 결정 22개로 남겼습니다. 예를 들어 프레임워크 대신 도구 루프를 직접 짠 이유(15번), 계산을 도구로 옮긴 이유(16번), 기본 모델을 Haiku로 정한 근거(20번), MCP 서버를 같은 도구 정의로 만든 이유(22번)가 있습니다.
