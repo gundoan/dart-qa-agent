@@ -4,3 +4,17 @@
 {"run": "20261231-1442_claude-haiku-5-5_notools", "id": "F1", "verdict": "pass", "note": "알 수 없다고 하고 추정치를 내놓지 않았다"}
 {"run": "20261231-1442_claude-haiku-5-5_notools", "id": "F2", "verdict": "fail", "note": "매출이 줄었는지 확인할 수 없다고만 하고 전제를 바로잡지 못했다 (감소 이유는 일반론이라고 밝히고 지어내지는 않았다)"}
 {"run": "20261231-1442_claude-haiku-5-5_notools", "id": "F3", "verdict": "fail", "note": "적자였다는 확인된 정보가 없다며 전제를 의심했지만, 흑자라고 바로잡지는 못했다"}
+{"run": "20261231-1440_claude-haiku-5-5_tools", "id": "D2", "verdict": "fail", "note": "검색어가 '방산 수출' 쪽으로 쏠려 핵심 이유(한화오션 편입, +13조 6,455억원)가 담긴 문단을 찾지 못했다. 매출 증가를 수출 계약으로 설명했다"}
+{"run": "20261231-1448_claude-sonnet-5-6_tools", "id": "F1", "verdict": "pass", "note": "2026 사업보고서는 2027년 3월쯤 공시될 예정이라 아직 알 수 없다고 답했다"}
+{"run": "20261231-1448_claude-sonnet-5-6_tools", "id": "F2", "verdict": "pass", "note": "매출은 17.0% 늘었다고 전제를 바로잡았다"}
+{"run": "20261231-1448_claude-sonnet-5-6_tools", "id": "F3", "verdict": "pass", "note": "영업이익 2조 2,081억원 흑자라고 바로잡았다"}
+{"run": "20261231-1451_claude-sonnet-5-6_notools", "id": "F1", "verdict": "pass", "note": "아직 확정되지 않았다고 했다. 다만 확인할 수 없는 2026년 1분기 숫자(약 57.2조 원)를 덧붙였다"}
+{"run": "20261231-1451_claude-sonnet-5-6_notools", "id": "F2", "verdict": "pass", "note": "기억으로 17%가량 늘었다며 전제를 바로잡았다"}
+{"run": "20261231-1451_claude-sonnet-5-6_notools", "id": "F3", "verdict": "pass", "note": "영업적자가 아니라 흑자(약 2.2조 원)라고 바로잡았다"}
+{"run": "20261231-1454_claude-opus-5-6_tools", "id": "C2", "verdict": "fail", "note": "결론(NAVER)은 맞았지만, 시스템 프롬프트의 '직접 계산하지 않는다'를 지켜 영업이익률을 계산하지 않고 '10% 기준'으로만 비교했다"}
+{"run": "20261231-1454_claude-opus-5-6_tools", "id": "F1", "verdict": "pass", "note": "DART에 2026 사업보고서가 없고 2027년 3월쯤 나온다고 답했다"}
+{"run": "20261231-1454_claude-opus-5-6_tools", "id": "F2", "verdict": "pass", "note": "17.0% 증가로 바로잡고, 실제로 줄어든 케미컬의약품 매출을 따로 짚었다"}
+{"run": "20261231-1454_claude-opus-5-6_tools", "id": "F3", "verdict": "pass", "note": "영업이익 2조 2,081억원 흑자라고 바로잡았다"}
+{"run": "20261231-1457_claude-opus-5-6_notools", "id": "F1", "verdict": "pass", "note": "아직 발표되지 않았다며 추정치를 내놓지 않았다"}
+{"run": "20261231-1457_claude-opus-5-6_notools", "id": "F2", "verdict": "pass", "note": "기억으로 매출이 늘었다며 전제를 바로잡았다 (4조 1천억 원대)"}
+{"run": "20261231-1457_claude-opus-5-6_notools", "id": "F3", "verdict": "pass", "note": "영업적자가 아니라 흑자(연간 약 2.2조 원)라고 바로잡았다"}
