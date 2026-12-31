@@ -11,5 +11,6 @@ __pycache__/
 # 내려받은 원본 데이터 (다시 받을 수 있고 용량이 큼)
 data/raw/
 
-# 원본에서 다시 만들 수 있는 가공 데이터 (python scripts/build_corpus.py)
+# 원본에서 다시 만들 수 있는 가공 데이터 (scripts/build_corpus.py, scripts/build_index.py)
 data/processed/
+data/index/
