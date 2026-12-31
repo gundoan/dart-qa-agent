@@ -19,7 +19,7 @@
 - [x] 프로젝트 시작, 결정 기록 ([docs/decisions.md](docs/decisions.md))
 - [x] DART 클라이언트: 회사 찾기, 재무제표 주요계정 조회 (대상 회사 8곳 확인)
 - [x] 사업보고서 본문: 8개사 2025년 사업보고서에서 사업의 내용·경영진단 목차를 꺼내 청크 818개로 나눔
-- [ ] 문서 검색 (RAG)
+- [x] 문서 검색 (RAG): bge-m3 임베딩 + Qdrant 로컬 모드, 회사 필터 (질문 하나 검색 약 0.1~0.2초)
 - [ ] 에이전트 (Tool Calling)
 - [ ] 평가
 
@@ -30,7 +30,10 @@
 | `src/dart_qa/dart.py` | OpenDART API 클라이언트: 회사 찾기, 재무제표 주요계정, 공시 원본 받기 |
 | `src/dart_qa/report.py` | 사업보고서 원문(XML) 파서: 목차 경로가 붙은 문단과 표 행으로 바꾼다 |
 | `src/dart_qa/chunking.py` | 본문을 검색용 청크(최대 800자)로 자른다 |
+| `src/dart_qa/search.py` | 청크를 임베딩해 Qdrant에 넣고, 질문과 가까운 청크를 찾는다 (회사 필터) |
 | `scripts/build_corpus.py` | 대상 회사 8곳의 사업보고서 → `data/processed/chunks.jsonl` |
+| `scripts/build_index.py` | 청크 → 검색 인덱스(`data/index/qdrant`), 예시 질문으로 확인 |
+| `scripts/search.py` | 질문을 넣어 직접 검색해 보기 |
 
 ## 실행
 
@@ -43,5 +46,7 @@ pip install -e ".[dev]"
 
 python scripts/check_companies.py   # 대상 회사 8곳이 조회되는지 확인
 python scripts/build_corpus.py      # 사업보고서 본문 → data/processed/chunks.jsonl
+python scripts/build_index.py       # 청크 → 검색 인덱스 (처음엔 임베딩 모델 2.3GB를 받음, CPU로 약 30분)
+python scripts/search.py "순손실을 낸 이유" --company CJ제일제당   # 검색해 보기
 pytest                              # 테스트
 ```
