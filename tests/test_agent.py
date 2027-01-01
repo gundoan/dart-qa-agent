@@ -3,7 +3,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from dart_qa.agent import FALLBACK_BETA, MAX_REQUESTS, ask, request_cost
+from dart_qa.agent import FALLBACK_BETA, MAX_REQUESTS, Conversation, ask, request_cost
 from dart_qa.tools import TOOLS
 
 TODAY = date(2026, 12, 31)
@@ -30,7 +30,7 @@ def tool_use(block_id, name, tool_input):
 
 
 class FakeMessages:
-    """미리 정해 둔 응답을 차례로 돌려주고, 받은 요청을 기록한다."""
+    """미리 정해 둔 응답을 차례로 돌려주고, 받은 요청을 기록한다. 응답 자리에 예외를 두면 그 예외를 낸다."""
 
     def __init__(self, responses):
         self.responses = list(responses)
@@ -38,7 +38,10 @@ class FakeMessages:
 
     def create(self, **params):
         self.calls.append({**params, "messages": list(params["messages"])})  # 그 시점의 대화를 복사해 둔다
-        return self.responses.pop(0)
+        reply = self.responses.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
 
 
 class FakeClient:
@@ -164,6 +167,73 @@ def test_sonnet_and_opus_turn_on_server_side_fallback():
     params = client.beta.messages.calls[0]
     assert params["betas"] == [FALLBACK_BETA]
     assert params["fallbacks"] == "default"
+
+
+def test_conversation_sends_earlier_turns_with_the_next_question():
+    first_turn = [
+        response("tool_use", [thinking("숫자가 필요하다"), tool_use("t1", "get_financials", {"company": "삼성전자", "year": 2025})]),
+        response("end_turn", [text("영업이익은 43조 6,011억원입니다.")]),
+    ]
+    second_turn = [response("end_turn", [text("전년보다 33.2% 늘었습니다.")], usage(40, 30, cache_read=1500, cache_write=60))]
+    client = FakeClient(first_turn + second_turn)
+    conversation = Conversation(client=client, toolbox=FakeToolbox(), today=TODAY)
+
+    first = conversation.ask("삼성전자 2025년 영업이익은?")
+    second = conversation.ask("전년보다 몇 % 늘었어?")
+
+    # 두 번째 질문의 요청: 첫 질문 → 도구를 부른 응답 → 도구 결과 → 첫 답 → 두 번째 질문
+    sent = client.messages.calls[2]["messages"]
+    assert [m["role"] for m in sent] == ["user", "assistant", "user", "assistant", "user"]
+    assert sent[0]["content"] == "삼성전자 2025년 영업이익은?"
+    assert sent[1]["content"] is first_turn[0].content  # 생각 블록까지 고치지 않고 그대로
+    assert sent[3]["content"] is first_turn[1].content
+    assert sent[4]["content"] == "전년보다 몇 % 늘었어?"
+    assert client.messages.calls[2]["system"] == client.messages.calls[0]["system"]  # 캐시되는 앞부분이 그대로다
+
+    # 기록은 질문마다 따로 남는다. 두 번째 질문은 도구를 다시 부르지 않고 앞 대화로 답했다.
+    assert [c.name for c in first.tool_calls] == ["get_financials"]
+    assert (second.requests, second.tool_calls, second.answer) == (1, [], "전년보다 33.2% 늘었습니다.")
+    assert second.prompt_tokens == 40 + 1500 + 60
+    assert conversation.turns == [first, second]
+
+
+@pytest.mark.parametrize(
+    "unfinished",
+    [
+        [response("refusal", [])],
+        [response("tool_use", [tool_use(f"t{i}", "search_reports", {"query": "x"})]) for i in range(MAX_REQUESTS)],
+    ],
+    ids=["refusal", "request_limit"],
+)
+def test_a_turn_that_did_not_finish_is_left_out_of_the_conversation(unfinished):
+    client = FakeClient([response("end_turn", [text("첫 답")]), *unfinished, response("end_turn", [text("세 번째 답")])])
+    conversation = Conversation(client=client, toolbox=FakeToolbox(), today=TODAY)
+    conversation.ask("첫 질문")
+    stopped = conversation.ask("두 번째 질문")
+    conversation.ask("세 번째 질문")
+
+    assert stopped.stop_reason in ("refusal", "request_limit")
+    sent = client.messages.calls[-1]["messages"]
+    assert [m["role"] for m in sent] == ["user", "assistant", "user"]
+    assert (sent[0]["content"], sent[2]["content"]) == ("첫 질문", "세 번째 질문")
+    assert len(conversation.turns) == 3  # 대화에서는 뺐어도 기록에는 남는다
+
+
+def test_an_api_error_leaves_the_conversation_as_it_was():
+    client = FakeClient(
+        [
+            response("end_turn", [text("첫 답")]),
+            response("tool_use", [tool_use("t1", "search_reports", {"query": "x"})]),
+            RuntimeError("연결이 끊겼다"),  # 도구 결과까지 붙인 뒤 다음 요청에서 실패
+        ]
+    )
+    conversation = Conversation(client=client, toolbox=FakeToolbox(), today=TODAY)
+    conversation.ask("첫 질문")
+    before = list(conversation.messages)
+    with pytest.raises(RuntimeError):
+        conversation.ask("두 번째 질문")
+    assert conversation.messages == before
+    assert len(conversation.turns) == 1
 
 
 def test_request_cost():

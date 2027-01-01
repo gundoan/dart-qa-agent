@@ -18,6 +18,7 @@ import anthropic
 from dotenv import load_dotenv
 
 from dart_qa.agent import DEFAULT_MODEL, PRICES, AgentResult, ask
+from dart_qa.api_errors import explain
 from dart_qa.dart import PROJECT_ROOT
 from dart_qa.tools import Toolbox
 
@@ -58,29 +59,11 @@ def main() -> int:
             print("검색 인덱스와 임베딩 모델을 불러오는 중... (시간 측정에서는 빠진다)")
             toolbox.warm_up()
         result = ask(args.question, client=client, toolbox=toolbox, model=args.model, use_tools=not args.no_tools, effort=args.effort)
-    except TypeError as e:
-        if "authentication method" not in str(e):
+    except (TypeError, anthropic.AnthropicError) as e:
+        guide = explain(e)  # 인증·크레딧·지출 한도 문제면 고치는 방법을 알려 준다
+        if guide is None:
             raise
-        print("Claude API 인증 정보가 없습니다. `ant auth login`으로 로그인하거나 .env에 ANTHROPIC_API_KEY를 넣어 주세요.")
-        return 1
-    except anthropic.AuthenticationError:
-        print("Claude API 인증 정보가 잘못됐습니다. 로그인이나 API 키를 확인해 주세요.")
-        return 1
-    except anthropic.PaymentRequiredError:
-        print("Claude API 크레딧이 없습니다. Claude Console의 Billing에서 충전해 주세요.")
-        return 1
-    except anthropic.BadRequestError as e:
-        if "usage limits" in str(e):  # Console에서 직접 정한 월 지출 한도에 닿으면 400이 온다
-            print("설정한 월 지출 한도에 도달했습니다. 오류가 풀리는 시각은 아래 메시지에 있습니다.")
-            print("더 쓰려면 Claude Console의 Spend limits에서 한도를 올려 주세요.")
-            print(e)
-            return 1
-        if "credit balance" in str(e):
-            print("Claude API 크레딧이 부족합니다. Claude Console의 Billing에서 충전해 주세요.")
-            return 1
-        raise
-    except anthropic.CredentialsError:
-        print("ant 로그인 정보를 읽지 못했습니다. `ant auth login`을 다시 실행해 주세요.")
+        print(guide)
         return 1
     finally:
         if toolbox is not None:
